@@ -1,0 +1,19 @@
+{
+  "name": "svitlo-watch",
+  "version": "0.1.0",
+  "description": "Є Світло? — Telegram Mini App: статус батареї Felicity, графік відключень Полтаваобленерго, чи є світло вдома",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "start": "node --env-file=.env --no-warnings=ExperimentalWarning src/index.js",
+    "dev": "node --env-file=.env --no-warnings=ExperimentalWarning --watch src/index.js",
+    "probe": "node --env-file=.env scripts/probe.js",
+    "schedule": "node --env-file-if-exists=.env scripts/schedule.js"
+  },
+  "dependencies": {
+    "grammy": "^1.30.0"
+  }
+}

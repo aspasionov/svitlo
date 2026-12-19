@@ -1,0 +1,16 @@
+services:
+  svitlo:
+    build: .
+    image: svitlo-watch:latest
+    container_name: svitlo-watch
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      HOST: 0.0.0.0
+      DEV_NO_AUTH: "0"
+    volumes:
+      - ./data:/app/data
+    # Порт відкритий тільки на localhost сервера — назовні через reverse proxy (Caddy/nginx)
+    # або через вбудований cloudflared quick tunnel (тоді порт можна взагалі прибрати).
+    ports:
+      - "127.0.0.1:8787:8787"

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Є Світло?</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <main class="viz-root">
+    <!-- Статус + таймер -->
+    <section class="card hero" id="hero">
+      <div class="hero-top">
+        <span class="pill" id="lightPill"><span class="dot"></span><span id="lightLabel">…</span></span>
+        <span class="muted small" id="lightSince"></span>
+      </div>
+      <div class="timer-wrap">
+        <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="ring-bg" cx="60" cy="60" r="52" />
+          <circle class="ring-fg" id="timerRing" cx="60" cy="60" r="52" />
+        </svg>
+        <div class="timer-text">
+          <div class="timer-label" id="timerLabel">до наступної зміни</div>
+          <div class="timer" id="timer">--:--:--</div>
+          <div class="timer-at muted" id="timerAt"></div>
+        </div>
+      </div>
+      <div class="muted small center" id="lightSource"></div>
+    </section>
+
+    <!-- Батарея -->
+    <section class="card">
+      <h2>Батарея <span class="muted small" id="battName"></span></h2>
+      <div class="batt">
+        <div class="soc">
+          <svg viewBox="0 0 120 120" aria-hidden="true">
+            <circle class="ring-bg" cx="60" cy="60" r="52" />
+            <circle class="soc-fg" id="socRing" cx="60" cy="60" r="52" />
+          </svg>
+          <div class="soc-text"><b id="soc">--</b><span>%</span></div>
+        </div>
+        <div class="stats">
+          <div class="stat"><span class="muted">Стан</span><b id="battState">—</b></div>
+          <div class="stat"><span class="muted">Потужність</span><b id="battPower">—</b></div>
+          <div class="stat"><span class="muted" id="etaLabel">Вистачить на</span><b id="battEta">—</b></div>
+          <div class="stat"><span class="muted">Напруга / темп.</span><b id="battMisc">—</b></div>
+        </div>
+      </div>
+      <div class="error small" id="battError" hidden></div>
+    </section>
+
+    <!-- Графік відключень -->
+    <section class="card">
+      <h2>Графік відключень <span class="muted small" id="queueLabel"></span></h2>
+      <div class="legend" role="list">
+        <span role="listitem"><i class="sw on"></i>Є світло</span>
+        <span role="listitem"><i class="sw off"></i>Відключення</span>
+        <span role="listitem"><i class="sw maybe"></i>Перемикання</span>
+      </div>
+      <div id="days"></div>
+      <div class="tip" id="tip" hidden></div>
+      <details class="info">
+        <summary class="muted small">Деталі від обленерго</summary>
+        <pre id="schedInfo" class="small"></pre>
+      </details>
+      <div class="error small" id="schedError" hidden></div>
+    </section>
+
+    <!-- Історія -->
+    <section class="card">
+      <div class="row">
+        <h2>Історія</h2>
+        <div class="seg" id="range">
+          <button data-h="6">6 год</button>
+          <button data-h="24" class="active">24 год</button>
+          <button data-h="72">3 дні</button>
+        </div>
+      </div>
+      <h3 class="muted small">Заряд, %</h3>
+      <div class="chart"><canvas id="socChart" aria-label="Заряд батареї, %"></canvas></div>
+      <h3 class="muted small">Потужність, Вт (+ заряд / − розряд)</h3>
+      <div class="chart"><canvas id="powerChart" aria-label="Потужність, Вт"></canvas></div>
+      <details class="info">
+        <summary class="muted small">Таблиця подій</summary>
+        <ul id="events" class="events small"></ul>
+      </details>
+    </section>
+
+    <p class="muted small center" id="updated"></p>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>
