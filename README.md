@@ -65,6 +65,11 @@ docker compose logs -f
       reverse_proxy 127.0.0.1:8787
   }
   ```
+- **Сервер не в Україні?** poe.pl.ua блокує закордонні IP (запит обривається по таймауту). Задай HTTP(S)-проксі з українським IP, і через нього ходитимуть **лише** запити до обленерго:
+  ```
+  POE_PROXY=http://user:pass@ua-proxy.example:3128
+  ```
+  Перевірка: `docker compose run --rm svitlo node scripts/schedule.js`. Останній успішний графік зберігається в базі, тож короткі збої проксі панель не ламають: показується збережений графік із поміткою.
 - Перевірка FSolar у контейнері: `docker compose run --rm svitlo node scripts/probe.js`
 - Оновлення: `git pull && docker compose up -d --build`
 - Перенести історію з Mac: скопіюй `data/svitlo.db` у `./data/` на сервері до першого запуску.

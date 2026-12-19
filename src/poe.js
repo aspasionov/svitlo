@@ -4,9 +4,26 @@
 // У таблиці кожна півгодинна клітинка має title виду
 //   "1.1: 01:00–01:30 — «Вимкнено», електроенергія відсутня"
 // і клас gpv-s1 (є світло) / gpv-s2 (немає) / gpv-s3 (перемикання, може не бути).
+import { fetch as undiciFetch, ProxyAgent } from 'undici';
 import { kyivDate, kyivDay, pad } from './time.js';
 
 const ENDPOINT = 'https://www.poe.pl.ua/customs/newgpv-info.php';
+
+// poe.pl.ua блокує закордонні IP. POE_PROXY=http://user:pass@host:port —
+// HTTP(S)-проксі з українським IP, лише для запитів до обленерго.
+const PROXY_URL = process.env.POE_PROXY || '';
+const dispatcher = PROXY_URL ? new ProxyAgent(PROXY_URL) : undefined;
+export const proxyEnabled = !!dispatcher;
+
+function maskProxy(u) {
+  try {
+    const x = new URL(u);
+    return `${x.protocol}//${x.username ? '***@' : ''}${x.host}`;
+  } catch {
+    return '(некоректний POE_PROXY)';
+  }
+}
+if (PROXY_URL) console.log(`Графік: через проксі ${maskProxy(PROXY_URL)}`);
 
 const STATUS_BY_CLASS = { 'gpv-s1': 'on', 'gpv-s2': 'off', 'gpv-s3': 'maybe' };
 
@@ -61,16 +78,37 @@ export function parseInfo(html) {
 export async function fetchDay({ y, m, d }, queue) {
   const dateIn = `${pad(d)}-${pad(m)}-${y}`;
   const body = new URLSearchParams({ seldate: JSON.stringify({ date_in: dateIn }) });
-  const res = await fetch(ENDPOINT, {
-    method: 'POST',
-    body,
-    headers: {
-      'X-Requested-With': 'XMLHttpRequest',
-      'User-Agent': 'Mozilla/5.0 (svitlo-watch)',
-      Referer: 'https://www.poe.pl.ua/',
-    },
-    signal: AbortSignal.timeout(20000),
-  });
+  let res;
+  try {
+    res = await undiciFetch(ENDPOINT, {
+      method: 'POST',
+      body,
+      headers: {
+        'X-Requested-With': 'XMLHttpRequest',
+        'User-Agent': 'Mozilla/5.0 (svitlo-watch)',
+        Referer: 'https://www.poe.pl.ua/',
+      },
+      dispatcher,
+      signal: AbortSignal.timeout(20000),
+    });
+  } catch (e) {
+    const deep = e.cause?.cause?.message || '';
+    const proxyStatus = deep.match(/Proxy response \((\d+)\)/)?.[1];
+    let why = e.cause?.code || e.cause?.message || e.name || e.message;
+    let hint = '';
+    if (proxyStatus === '407') {
+      why = 'проксі 407';
+      hint = ' — неправильний логін/пароль у POE_PROXY';
+    } else if (proxyStatus) {
+      why = `проксі ${proxyStatus}`;
+      hint = ' — проксі відмовив у з\'єднанні';
+    } else if (dispatcher && /ECONNREFUSED|ENOTFOUND|EHOSTUNREACH/.test(String(why))) {
+      hint = ' — проксі недоступний, перевір POE_PROXY';
+    } else if (!dispatcher && /timeout|ETIMEDOUT|ECONNRESET|UND_ERR_CONNECT/i.test(String(why))) {
+      hint = ' — сайт, ймовірно, блокує закордонні IP; задай POE_PROXY';
+    }
+    throw new Error(`poe.pl.ua недоступний (${why})${hint}`);
+  }
   if (!res.ok) throw new Error(`poe.pl.ua HTTP ${res.status}`);
   const html = await res.text();
   const slots = parseSchedule(html, queue);

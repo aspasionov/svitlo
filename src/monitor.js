@@ -4,11 +4,22 @@ import { FelicityClient } from './felicity.js';
 import { fetchSchedule, scheduleNow } from './poe.js';
 import * as store from './db.js';
 import { config } from './config.js';
+import { kyivDay, pad } from './time.js';
 
 // Скільки поспіль однакових вимірів потрібно, щоб оголосити зміну світла
 const CONFIRM_READINGS = 2;
 // Потужність (Вт), вище якої вважаємо, що батарея реально заряджається / розряджається
 const POWER_EPS = 15;
+
+/** Узгоджує збережений графік з поточною датою в Києві. null, якщо він застарів. */
+function rollSchedule(sched) {
+  if (!sched?.today || sched.queue !== config.queue) return null;
+  const { y, m, d } = kyivDay(0);
+  const today = `${y}-${pad(m)}-${pad(d)}`;
+  if (sched.today.date === today) return sched;
+  if (sched.tomorrow?.date === today) return { ...sched, today: sched.tomorrow, tomorrow: null };
+  return null;
+}
 
 export class Monitor extends EventEmitter {
   constructor() {
@@ -26,6 +37,9 @@ export class Monitor extends EventEmitter {
     this.pending = { value: null, count: 0 };
 
     this.notified = store.kvGet('notified') || {};
+
+    // Останній успішний графік — щоб пережити перезапуск, коли сайт недоступний
+    this.schedule = rollSchedule(store.kvGet('schedule'));
   }
 
   start() {
@@ -41,8 +55,11 @@ export class Monitor extends EventEmitter {
     try {
       this.schedule = await fetchSchedule(config.queue);
       this.scheduleError = null;
+      store.kvSet('schedule', this.schedule);
       this.checkTomorrowPublished();
     } catch (e) {
+      // лишаємо збережений графік, лише зсуваємо "завтра" на "сьогодні" після півночі
+      this.schedule = rollSchedule(this.schedule);
       this.scheduleError = e.message;
       throw new Error(`Графік: ${e.message}`);
     }

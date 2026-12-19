@@ -14,6 +14,7 @@
     "schedule": "node --env-file-if-exists=.env scripts/schedule.js"
   },
   "dependencies": {
-    "grammy": "^1.30.0"
+    "grammy": "^1.30.0",
+    "undici": "^7.30.5"
   }
 }

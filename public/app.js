@@ -133,7 +133,11 @@ function renderBattery() {
 function renderSchedule() {
   const s = state.schedule;
   $('schedError').hidden = !state.scheduleError;
-  $('schedError').textContent = state.scheduleError ? `Помилка графіка: ${state.scheduleError}` : '';
+  $('schedError').textContent = !state.scheduleError
+    ? ''
+    : s
+      ? `Не вдалося оновити графік — показано збережений (${hm(s.fetchedAt)}). ${state.scheduleError}`
+      : `Помилка графіка: ${state.scheduleError}`;
   if (!s) return;
   $('queueLabel').textContent = `· черга ${state.queue}`;
   $('schedInfo').textContent = [s.today?.info, s.tomorrow?.info].filter(Boolean).join('\n\n') || 'Немає';

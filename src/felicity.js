@@ -149,7 +149,7 @@ export class FelicityClient {
     // Хмара віддає ємність у кВт·год (напр. 5 для 24 В × 200 А·год), а не у Вт·год.
     // Значення < 100 — це кВт·год; залишок тоді в тих самих одиницях.
     const ratedRaw = num(s.ratedEnergy) ?? num(dev.battCapacity);
-    const remainingRaw = num(s.remainingBatteryEnergy1);
+    const remainingRaw = num(s.remainingBatteryEnergy) ?? num(s.remainingBatteryEnergy1);
     const isKwh = ratedRaw !== null && ratedRaw > 0 && ratedRaw < 100;
     const ratedWh = ratedRaw === null ? null : isKwh ? ratedRaw * 1000 : ratedRaw;
     let remainingWh = remainingRaw === null ? null : isKwh ? remainingRaw * 1000 : remainingRaw;
