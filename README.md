@@ -69,6 +69,7 @@ docker compose logs -f
   ```
   POE_PROXY=http://user:pass@ua-proxy.example:3128
   ```
+  Безкоштовний варіант: свій проксі вдома через Tailscale, див. [docs/home-proxy](docs/home-proxy/README.md).
   Перевірка: `docker compose run --rm svitlo node scripts/schedule.js`. Останній успішний графік зберігається в базі, тож короткі збої проксі панель не ламають: показується збережений графік із поміткою.
 - Перевірка FSolar у контейнері: `docker compose run --rm svitlo node scripts/probe.js`
 - Оновлення: `git pull && docker compose up -d --build`
