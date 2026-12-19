@@ -24,6 +24,7 @@ export const config = {
   batteryPollSec: num(env.BATTERY_POLL_SEC, 60),
   schedulePollMin: num(env.SCHEDULE_POLL_MIN, 10),
 
+  notifyLight: env.NOTIFY_LIGHT === '1',
   notifyBeforeMin: num(env.NOTIFY_BEFORE_MIN, 30),
   lowSocPercent: num(env.LOW_SOC_PERCENT, 20),
 

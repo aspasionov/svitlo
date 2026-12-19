@@ -97,10 +97,12 @@ export function createBot(monitor) {
       )
     );
 
-  monitor.on('light', ({ on, prevDurationMs }) => {
-    const dur = prevDurationMs ? `\n(${on ? 'не було' : 'було'} ${fmtDuration(prevDurationMs)})` : '';
-    broadcast(on ? `💡 <b>Світло з'явилося!</b>${dur}` : `🕯 <b>Світло зникло</b>${dur}`);
-  });
+  if (config.notifyLight) {
+    monitor.on('light', ({ on, prevDurationMs }) => {
+      const dur = prevDurationMs ? `\n(${on ? 'не було' : 'було'} ${fmtDuration(prevDurationMs)})` : '';
+      broadcast(on ? `💡 <b>Світло з'явилося!</b>${dur}` : `🕯 <b>Світло зникло</b>${dur}`);
+    });
+  }
   monitor.on('upcoming', ({ type, at, until, inMs }) => {
     if (type === 'off')
       broadcast(`⏰ Через ${fmtDuration(inMs)} (о ${fmtHM(at)}) вимкнення за графіком до ${fmtHM(until)}`);
