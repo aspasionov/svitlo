@@ -146,6 +146,15 @@ export class FelicityClient {
 
     const temps = (Array.isArray(s.cellTempList) ? s.cellTempList : []).map(num).filter((t) => t !== null && t < 200);
 
+    // Хмара віддає ємність у кВт·год (напр. 5 для 24 В × 200 А·год), а не у Вт·год.
+    // Значення < 100 — це кВт·год; залишок тоді в тих самих одиницях.
+    const ratedRaw = num(s.ratedEnergy) ?? num(dev.battCapacity);
+    const remainingRaw = num(s.remainingBatteryEnergy1);
+    const isKwh = ratedRaw !== null && ratedRaw > 0 && ratedRaw < 100;
+    const ratedWh = ratedRaw === null ? null : isKwh ? ratedRaw * 1000 : ratedRaw;
+    let remainingWh = remainingRaw === null ? null : isKwh ? remainingRaw * 1000 : remainingRaw;
+    if (remainingWh !== null && ratedWh !== null && remainingWh > ratedWh * 1.05) remainingWh = null; // одиниці не зійшлися
+
     return {
       sn: dev.deviceSn,
       name: dev.alias || dev.deviceModel || dev.deviceSn,
@@ -159,8 +168,8 @@ export class FelicityClient {
       state,
       tempMin: num(s.tempMin) ?? (temps.length ? Math.min(...temps) : null),
       tempMax: num(s.tempMax) ?? (temps.length ? Math.max(...temps) : null),
-      remainingWh: num(s.remainingBatteryEnergy1),
-      ratedWh: num(s.ratedEnergy) ?? num(dev.battCapacity),
+      remainingWh,
+      ratedWh,
       cycles: num(s.batCycleIndex) ?? num(s.loopCount),
       wifiSignal: num(s.wifiSignal) ?? num(dev.wifiSignal),
       reportedAt: s.dataTimeStr || null,
