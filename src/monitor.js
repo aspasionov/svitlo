@@ -7,9 +7,25 @@ import { config } from './config.js';
 import { kyivDay, pad } from './time.js';
 
 // Скільки поспіль однакових вимірів потрібно, щоб оголосити зміну світла
-const CONFIRM_READINGS = 2;
+// (зникнення — суворіше, щоб разовий стрибок не давав хибне "світла немає")
+const CONFIRM = { on: 2, off: 3 };
 // Потужність (Вт), вище якої вважаємо, що батарея реально заряджається / розряджається
 const POWER_EPS = 15;
+const LIGHT_ON_W = 25;
+// Від якого заряду батарея вважається "повною" (дрібні коливання ігноруються)
+const FULL_SOC = 95;
+// Падіння заряду (п.п.) за вікно, що означає розряд навіть при малій потужності
+const SOC_DROP = 2;
+const SOC_WINDOW_MS = 60 * 60 * 1000;
+
+/** Стан для людей: дрібні коливання повної батареї — це "повна", а не "розряд". */
+function normalizeState(r) {
+  const p = r.power;
+  if (p !== null && p >= LIGHT_ON_W) return 'charging';
+  if (p !== null && p <= -config.lightOffW) return 'discharging';
+  if (r.soc !== null && r.soc >= FULL_SOC) return 'full';
+  return r.state;
+}
 
 /** Узгоджує збережений графік з поточною датою в Києві. null, якщо він застарів. */
 function rollSchedule(sched) {
@@ -35,6 +51,7 @@ export class Monitor extends EventEmitter {
     this.lightSince = last ? last.ts : null;
     this.lightSource = last ? 'history' : null;
     this.pending = { value: null, count: 0 };
+    this.socHistory = [];
 
     this.notified = store.kvGet('notified') || {};
 
@@ -87,6 +104,7 @@ export class Monitor extends EventEmitter {
       this.updateLight(null);
       throw new Error(`Батарея: ${e.message}`);
     }
+    r.state = normalizeState(r);
     const guess = this.guessLight(r);
     this.updateLight(guess);
     store.saveReading(r, this.light);
@@ -94,15 +112,25 @@ export class Monitor extends EventEmitter {
   }
 
   /**
-   * Евристика: світло є, якщо батарея заряджається (або стоїть повна без розряду),
-   * немає — якщо розряджається. Інакше null (невідомо).
-   * Must PV1800 у режимі байпасу живить навантаження з мережі, тож розряд = мережі немає.
+   * Евристика "чи є світло" за батареєю.
+   * Повна батарея при мережі не стоїть на нулі: BMS підзаряджає/балансує, і потужність
+   * "гуляє" в межах ±20 Вт (bmsChargingState при цьому теж скаче). Тому дрібний розряд
+   * ігноруємо. Реальне відключення = інвертор (~30–50 Вт власного споживання) + навантаження
+   * тягнуть із батареї помітно більше, і заряд починає падати.
    */
   guessLight(r) {
-    if (r.state === 'charging' || (r.power !== null && r.power > POWER_EPS)) return true;
-    if (r.state === 'discharging' || (r.power !== null && r.power < -POWER_EPS)) return false;
-    if (r.soc !== null && r.soc >= 99) return this.light ?? true; // повна і не розряджається
-    return null;
+    const now = Date.now();
+    if (r.soc !== null) {
+      this.socHistory.push({ ts: now, soc: r.soc });
+      this.socHistory = this.socHistory.filter((x) => now - x.ts <= SOC_WINDOW_MS);
+    }
+    const p = r.power;
+    if (p !== null && p <= -config.lightOffW) return false; // суттєвий розряд
+    const maxSoc = Math.max(...this.socHistory.map((x) => x.soc));
+    if (r.soc !== null && maxSoc - r.soc >= SOC_DROP && (p === null || p < 0)) return false; // заряд падає
+    if (p !== null && p >= LIGHT_ON_W) return true; // реально заряджається
+    if (r.soc !== null && r.soc >= FULL_SOC) return true; // повна, дрібні коливання = мережа тримає
+    return null; // неоднозначно — лишаємо попередній стан
   }
 
   updateLight(guess) {
@@ -114,7 +142,7 @@ export class Monitor extends EventEmitter {
     if (this.pending.value === guess) this.pending.count++;
     else this.pending = { value: guess, count: 1 };
 
-    if (this.pending.count >= CONFIRM_READINGS || this.light === null) {
+    if (this.pending.count >= CONFIRM[guess ? 'on' : 'off'] || this.light === null) {
       const prevSince = this.lightSince;
       const prev = this.light;
       this.light = guess;
@@ -195,8 +223,8 @@ export class Monitor extends EventEmitter {
     let etaMs = null;
     if (b?.power && b.soc !== null && b.ratedWh) {
       const whLeft = b.remainingWh ?? (b.ratedWh * b.soc) / 100;
-      if (b.power < -POWER_EPS) etaMs = (whLeft / -b.power) * 3600000;
-      else if (b.power > POWER_EPS) etaMs = ((b.ratedWh - whLeft) / b.power) * 3600000;
+      if (b.state === 'discharging') etaMs = (whLeft / -b.power) * 3600000;
+      else if (b.state === 'charging' && b.power > POWER_EPS) etaMs = ((b.ratedWh - whLeft) / b.power) * 3600000;
     }
 
     return {

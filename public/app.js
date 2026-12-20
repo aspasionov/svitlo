@@ -111,7 +111,7 @@ function tickTimer() {
 }
 
 // ---------- Батарея ----------
-const BSTATE_UA = { charging: 'Заряджається ⚡', discharging: 'Розряджається', idle: 'Очікування' };
+const BSTATE_UA = { charging: 'Заряджається ⚡', discharging: 'Розряджається', idle: 'Очікування', full: 'Повна ✓' };
 
 function renderBattery() {
   const b = state.battery;

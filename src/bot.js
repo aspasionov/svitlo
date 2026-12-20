@@ -3,7 +3,7 @@ import { config } from './config.js';
 import { isAllowed } from './auth.js';
 import { fmtHM, fmtDuration } from './time.js';
 
-const STATE_UA = { charging: 'заряджається ⚡', discharging: 'розряджається 🔻', idle: 'в очікуванні' };
+const STATE_UA = { charging: 'заряджається ⚡', discharging: 'розряджається 🔻', idle: 'в очікуванні', full: 'повна ✓' };
 
 export function statusText(snap) {
   const lines = [];

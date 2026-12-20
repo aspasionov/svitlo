@@ -24,6 +24,8 @@ export const config = {
   batteryPollSec: num(env.BATTERY_POLL_SEC, 60),
   schedulePollMin: num(env.SCHEDULE_POLL_MIN, 10),
 
+  // Розряд (Вт), з якого вважаємо, що світла немає. Повна батарея при мережі "гуляє" ±20 Вт.
+  lightOffW: num(env.LIGHT_OFF_W, 40),
   notifyLight: env.NOTIFY_LIGHT === '1',
   notifyBeforeMin: num(env.NOTIFY_BEFORE_MIN, 30),
   lowSocPercent: num(env.LOW_SOC_PERCENT, 20),
