@@ -79,7 +79,7 @@ export class Monitor extends EventEmitter {
       this.schedule = await fetchSchedule(config.queue);
       this.scheduleError = null;
       store.kvSet('schedule', this.schedule);
-      this.checkTomorrowPublished();
+      this.checkScheduleChanges();
     } catch (e) {
       // лишаємо збережений графік, лише зсуваємо "завтра" на "сьогодні" після півночі
       this.schedule = rollSchedule(this.schedule);
@@ -185,13 +185,27 @@ export class Monitor extends EventEmitter {
     }
   }
 
-  checkTomorrowPublished() {
-    const t = this.schedule?.tomorrow;
-    if (!t?.published) return;
-    const key = `tomorrow:${t.date}`;
-    if (this.notified[key]) return;
-    this.markNotified(key);
-    this.emit('tomorrow', t);
+  /**
+   * Новий або змінений графік/пояснення від обленерго → подія 'info'.
+   * Запам'ятовуємо відбиток для кожної дати, щоб не дублювати після перезапуску.
+   */
+  checkScheduleChanges() {
+    const sent = store.kvGet('infoSent') || {};
+    let changed = false;
+    for (const day of [this.schedule?.today, this.schedule?.tomorrow]) {
+      if (!day?.published) continue;
+      const sig = day.info + '|' + day.slots.map((x) => `${x.start}${x.status[1]}`).join(',');
+      if (sent[day.date] === sig) continue;
+      const updated = !!sent[day.date];
+      sent[day.date] = sig;
+      changed = true;
+      this.emit('info', { day, updated });
+    }
+    if (changed) {
+      const keep = new Set([this.schedule?.today?.date, this.schedule?.tomorrow?.date]);
+      for (const d of Object.keys(sent)) if (!keep.has(d)) delete sent[d];
+      store.kvSet('infoSent', sent);
+    }
   }
 
   checkLowSoc(r) {

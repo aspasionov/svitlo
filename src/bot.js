@@ -5,6 +5,34 @@ import { fmtHM, fmtDuration } from './time.js';
 
 const STATE_UA = { charging: 'заряджається ⚡', discharging: 'розряджається 🔻', idle: 'в очікуванні', full: 'повна ✓' };
 
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const hmMin = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const dayTitle = (date) =>
+  new Date(date + 'T12:00:00Z').toLocaleDateString('uk-UA', { timeZone: 'Europe/Kyiv', weekday: 'long', day: 'numeric', month: 'long' });
+
+/** Відключення черги за день: злиті діапазони */
+function dayRanges(day) {
+  if (!day.published) return 'графік не опубліковано';
+  const off = day.slots.filter((x) => x.status !== 'on');
+  if (!off.length) return 'відключень немає ✅';
+  const ranges = [];
+  for (const x of off) {
+    const last = ranges[ranges.length - 1];
+    if (last && last.end === x.start) last.end = x.end;
+    else ranges.push({ ...x });
+  }
+  const total = off.reduce((a, x) => a + (x.end - x.start), 0);
+  return ranges.map((r) => `⛔ ${hmMin(r.start)}–${hmMin(r.end)}`).join('\n') + `\n<i>без світла ≈ ${fmtDuration(total * 60000)}</i>`;
+}
+
+/** Повідомлення: пояснення від обленерго + відключення черги */
+export function dayText(day, { header = '' } = {}) {
+  const parts = [`📅 <b>${header}${dayTitle(day.date)}</b>`];
+  if (day.info) parts.push(`📢 <b>Полтаваобленерго:</b>\n${esc(day.info)}`);
+  parts.push(`<b>Черга ${config.queue}:</b>\n${dayRanges(day)}`);
+  return parts.join('\n\n');
+}
+
 export function statusText(snap) {
   const lines = [];
   const l = snap.light;
@@ -72,22 +100,11 @@ export function createBot(monitor) {
   bot.command('schedule', (ctx) => {
     const s = monitor.schedule;
     if (!s) return ctx.reply('Графік ще не завантажено');
-    const fmt = (day) => {
-      if (!day) return '';
-      if (!day.published) return `<b>${day.date}</b>: не опубліковано`;
-      const off = day.slots.filter((x) => x.status !== 'on');
-      if (!off.length) return `<b>${day.date}</b>: відключень немає ✅`;
-      // зливаємо суміжні слоти
-      const ranges = [];
-      for (const x of off) {
-        const last = ranges[ranges.length - 1];
-        if (last && last.end === x.start) last.end = x.end;
-        else ranges.push({ ...x });
-      }
-      const hm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-      return `<b>${day.date}</b>:\n` + ranges.map((r) => `   ⛔ ${hm(r.start)}–${hm(r.end)}`).join('\n');
-    };
-    return ctx.reply(`📅 Черга ${config.queue}\n\n${fmt(s.today)}\n\n${fmt(s.tomorrow)}`, { parse_mode: 'HTML' });
+    const days = [
+      dayText(s.today, { header: 'Сьогодні, ' }),
+      s.tomorrow ? dayText(s.tomorrow, { header: 'Завтра, ' }) : null,
+    ].filter(Boolean);
+    return ctx.reply(days.join('\n\n━━━━━━━━━━\n\n'), { parse_mode: 'HTML' });
   });
 
   const broadcast = (text) =>
@@ -109,7 +126,12 @@ export function createBot(monitor) {
     else broadcast(`⏰ Через ${fmtDuration(inMs)} (о ${fmtHM(at)}) мають увімкнути світло`);
   });
   monitor.on('lowsoc', (b) => broadcast(`🪫 Батарея ${b.soc}% і розряджається`));
-  monitor.on('tomorrow', () => broadcast('📅 Опубліковано графік на завтра. /schedule'));
+  // Новий/змінений графік і пояснення від обленерго
+  monitor.on('info', ({ day, updated }) => {
+    const isTomorrow = day.date === monitor.schedule?.tomorrow?.date;
+    const header = (updated ? '🔄 Оновлено · ' : '') + (isTomorrow ? 'Завтра, ' : 'Сьогодні, ');
+    broadcast(dayText(day, { header }));
+  });
 
   bot.catch((err) => console.error('Bot error:', err.message));
 
