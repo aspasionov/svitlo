@@ -51,6 +51,12 @@ export class Monitor extends EventEmitter {
     setInterval(() => store.prune(), 6 * 3600 * 1000);
   }
 
+  /** Позачергове оновлення (напр. після пробудження Mac) */
+  pollNow() {
+    const log = (e) => console.error(e.message);
+    this.pollSchedule().catch(log).then(() => this.pollBattery().catch(log));
+  }
+
   async pollSchedule() {
     try {
       this.schedule = await fetchSchedule(config.queue);
